@@ -8,17 +8,39 @@ const messages = [];
 
 module.exports = {
   Query: {
-    users: (_, __, { user }) => {
+    users: (_, { limit, offset, search }, { user }) => {
       console.log("👤 Query users - Current user:", user);
-      const result = user ? users.filter((u) => u.username !== user) : users;
-      console.log("   Returning", result.length, "users");
-      return result;
+      console.log("   limit:", limit, "offset:", offset, "search:", search);
+
+      if (!user) return [];
+
+      // remove logged-in user
+      let result = users.filter((u) => u.username !== user);
+
+      // apply search
+      if (search) {
+        const text = search.toLowerCase();
+        result = result.filter((u) => u.username.toLowerCase().includes(text));
+      }
+
+      console.log("   After filter:", result.length, "users");
+
+      // pagination
+      const paginated = result.slice(offset, offset + limit);
+
+      console.log("   Returning", paginated.length, "users");
+      return paginated;
     },
 
     messages: (_, { withUser }, { user }) => {
-      console.log("💬 Query messages - Current user:", user, "With user:", withUser);
+      console.log(
+        "💬 Query messages - Current user:",
+        user,
+        "With user:",
+        withUser,
+      );
       console.log("   Total messages in DB:", messages.length);
-      
+
       if (!user) {
         console.log("   ❌ No user in context, returning empty");
         return [];
@@ -31,7 +53,9 @@ module.exports = {
       );
 
       console.log("   ✅ Returning", result.length, "messages:");
-      result.forEach(m => console.log("      -", m.from, "→", m.to, ":", m.content));
+      result.forEach((m) =>
+        console.log("      -", m.from, "→", m.to, ":", m.content),
+      );
 
       return result;
     },
@@ -50,7 +74,7 @@ module.exports = {
       const found = users.find(
         (u) => u.username === username && u.password === password,
       );
-      
+
       if (!found) {
         console.log("   ❌ Invalid credentials");
         throw new Error("Invalid credentials");
@@ -61,8 +85,15 @@ module.exports = {
     },
 
     sendMessage: (_, { to, content }, { user }) => {
-      console.log("📤 Send message - From:", user, "To:", to, "Content:", content);
-      
+      console.log(
+        "📤 Send message - From:",
+        user,
+        "To:",
+        to,
+        "Content:",
+        content,
+      );
+
       if (!user) {
         console.log("   ❌ No user in context");
         throw new Error("Unauthorized");
@@ -91,7 +122,7 @@ module.exports = {
     messageReceived: {
       subscribe: async function* (_, __, context) {
         console.log("🟣 NEW SUBSCRIPTION - User:", context.user);
-        
+
         const queue = [];
         let resolve;
         let promise = new Promise((r) => (resolve = r));
@@ -99,7 +130,7 @@ module.exports = {
         const listener = (message) => {
           console.log("   🔔 Event received:", message.from, "→", message.to);
           console.log("      Checking if relevant for:", context.user);
-          
+
           // Deliver to both sender and receiver
           if (message.to === context.user || message.from === context.user) {
             console.log("      ✅ DELIVERING to", context.user);

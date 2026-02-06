@@ -8,6 +8,7 @@ const jwt = require("jsonwebtoken");
 const { ApolloServer } = require("@apollo/server");
 const { expressMiddleware } = require("@apollo/server/express4");
 const { makeExecutableSchema } = require("@graphql-tools/schema");
+const { InMemoryLRUCache } = require("@apollo/utils.keyvaluecache"); // 🔥 APQ
 
 const typeDefs = require("./schema");
 const resolvers = require("./resolvers");
@@ -16,13 +17,13 @@ const app = express();
 const httpServer = createServer(app);
 
 /* =======================
-   CORS (VERY IMPORTANT)
+   CORS
    ======================= */
 app.use(
   cors({
     origin: "http://localhost:4200",
     credentials: true,
-  }),
+  })
 );
 
 app.use(express.json());
@@ -51,7 +52,9 @@ useServer(
       const auth = ctx.connectionParams?.authorization;
       if (!auth) return { user: null };
 
-      const token = auth.startsWith("Bearer ") ? auth.split(" ")[1] : auth;
+      const token = auth.startsWith("Bearer ")
+        ? auth.split(" ")[1]
+        : auth;
 
       try {
         const decoded = jwt.verify(token, "SECRET_KEY");
@@ -69,14 +72,22 @@ useServer(
       console.log("🟡 SUBSCRIPTION STARTED");
     },
   },
-  wsServer,
+  wsServer
 );
 
 /* =======================
-   APOLLO HTTP SERVER
+   APOLLO HTTP SERVER (WITH APQ)
    ======================= */
 const apolloServer = new ApolloServer({
   schema,
+
+  // 🔥 AUTOMATIC PERSISTED QUERIES (APQ)
+  persistedQueries: {
+    cache: new InMemoryLRUCache({
+      maxSize: 1000, // number of persisted queries
+      ttl: 3600,     // 1 hour
+    }),
+  },
 });
 
 (async () => {
@@ -91,7 +102,9 @@ const apolloServer = new ApolloServer({
 
         if (!auth) return { user: null };
 
-        const token = auth.startsWith("Bearer ") ? auth.split(" ")[1] : auth;
+        const token = auth.startsWith("Bearer ")
+          ? auth.split(" ")[1]
+          : auth;
 
         try {
           const decoded = jwt.verify(token, "SECRET_KEY");
@@ -100,7 +113,7 @@ const apolloServer = new ApolloServer({
           return { user: null };
         }
       },
-    }),
+    })
   );
 
   httpServer.listen(4000, () => {

@@ -1,4 +1,4 @@
-const gql = require('graphql-tag');
+const gql = require("graphql-tag");
 
 module.exports = gql`
   type User {
@@ -16,8 +16,8 @@ module.exports = gql`
   }
 
   type Query {
-    users: [User]
-    messages(withUser: String!): [Message]
+    users(limit: Int!, offset: Int!, search: String): [User!]!
+    messages(withUser: String!): [Message!]!
   }
 
   type Mutation {
